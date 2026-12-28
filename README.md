@@ -8,12 +8,11 @@ See [PRD.md](PRD.md) for the full Product Requirements Document.
 
 1. Open **Unity Hub** and click **Add > Add project from disk**.
 2. Select this repository folder (`ProjectT`).
-3. Open with **Unity 2022.3 LTS** (or Unity 6). Unity will automatically resolve URP and Input System packages from `Packages/manifest.json`.
-4. In the Unity Editor:
-   - Create a new **URP Scene** (`Assets/Scenes/GridArena.unity`).
-   - Add an empty GameObject `GameManager` with `GameManager.cs` and `RibbonCollisionManager.cs`.
-   - Create a `LightCycle` prefab with `LightCycleController.cs`, `LightRibbonGenerator.cs`, `DerezVFXController.cs`, and a `MeshFilter`/`MeshRenderer` for the cycle chassis.
-   - Attach `ArenaCameraController.cs` to your **Main Camera** and enable **HDR + Post Processing (Bloom)** on your URP Volume.
+3. Open with **Unity 2022.3 LTS** (or Unity 6). Unity will automatically resolve URP, Input System, and TextMeshPro from `Packages/manifest.json`.
+4. In the Unity Editor top menu bar, click:
+   **`GRID // LEGACY > Create Playable Grid Scene`**
+   This automatically generates `Assets/Prefabs/LightCycle.prefab`, `Assets/Scenes/GridArena.unity`, URP HDR Bloom, the multi-level Arena, HUD, and GameManager.
+5. Press **Play**!
 
 ## Controls (Phase 1)
 - **Steer (Analog):** `A` / `D` or `←` / `→` or Gamepad Left Stick

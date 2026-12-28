@@ -46,8 +46,13 @@ namespace GridLegacy
         [SerializeField] private float collisionRadius = 0.85f;
         [SerializeField] private float grazeRadius = 2.0f;
 
+        [Header("Verticality & Ramps")]
+        [SerializeField] private float gravity = 28f;
+        [SerializeField] private float groundSnapDistance = 1.6f;
+
         [Header("References")]
         [SerializeField] private DerezVFXController derezVfx;
+        [SerializeField] private LightCycleVisuals cycleVisuals;
 
         public int CycleId { get; private set; }
         public int TeamId => teamId;
@@ -55,7 +60,9 @@ namespace GridLegacy
         public Color NeonColor => neonColor;
         public float CurrentSpeed { get; private set; }
         public float BoostEnergy { get; private set; }
+        public float MaxBoostEnergy => maxBoostEnergy;
         public bool IsBoosting { get; private set; }
+        public bool IsGrazing { get; private set; }
         public bool IsAlive { get; private set; } = true;
         public float NormalizedSteer => _smoothedSteer;
 
@@ -68,6 +75,8 @@ namespace GridLegacy
         private bool _boostInput;
         private bool _brakeInput;
         private float _currentLean;
+        private float _verticalVelocity;
+        private bool _isGrounded = true;
 
         private static int _nextCycleId = 1;
 
@@ -76,6 +85,8 @@ namespace GridLegacy
             CycleId = _nextCycleId++;
             _ribbonGenerator = GetComponent<LightRibbonGenerator>();
             _aiController = GetComponent<LightCycleAI>();
+            if (cycleVisuals == null) cycleVisuals = GetComponent<LightCycleVisuals>();
+            if (derezVfx == null) derezVfx = GetComponent<DerezVFXController>();
             BoostEnergy = maxBoostEnergy;
             CurrentSpeed = baseSpeed;
         }
@@ -88,6 +99,14 @@ namespace GridLegacy
             IsAlive = true;
             BoostEnergy = maxBoostEnergy;
             CurrentSpeed = baseSpeed;
+            _verticalVelocity = 0f;
+            _isGrounded = true;
+
+            if (cycleVisuals != null)
+            {
+                cycleVisuals.BuildOrApplyColor(neonColor);
+                if (visualRoot == null) visualRoot = cycleVisuals.VisualRoot;
+            }
 
             if (_aiController != null)
             {
@@ -151,8 +170,48 @@ namespace GridLegacy
             float yawDelta = _smoothedSteer * baseTurnRateDeg * turnMultiplier * dt;
             transform.Rotate(0f, yawDelta, 0f, Space.World);
 
-            // 4. Forward movement
-            Vector3 nextPos = transform.position + transform.forward * (CurrentSpeed * dt);
+            // 4. Forward movement + Verticality (Ramps & Gap Jumps)
+            Vector3 horizontalForward = new Vector3(transform.forward.x, 0f, transform.forward.z).normalized;
+            Vector3 nextPos = transform.position + horizontalForward * (CurrentSpeed * dt);
+
+            if (Physics.Raycast(nextPos + Vector3.up * 2.5f, Vector3.down, out RaycastHit hit, 2.5f + groundSnapDistance))
+            {
+                if (_verticalVelocity <= 0f && nextPos.y - hit.point.y <= groundSnapDistance)
+                {
+                    nextPos.y = hit.point.y;
+                    _verticalVelocity = 0f;
+                    _isGrounded = true;
+
+                    // Align pitch smoothly to ramp slope
+                    Vector3 slopeForward = Vector3.ProjectOnPlane(horizontalForward, hit.normal).normalized;
+                    if (slopeForward.sqrMagnitude > 0.01f)
+                    {
+                        Quaternion slopeRot = Quaternion.LookRotation(slopeForward, hit.normal);
+                        transform.rotation = Quaternion.Slerp(transform.rotation, slopeRot, 1f - Mathf.Exp(-14f * dt));
+                    }
+                }
+                else
+                {
+                    _isGrounded = false;
+                }
+            }
+            else
+            {
+                _isGrounded = false;
+            }
+
+            if (!_isGrounded)
+            {
+                _verticalVelocity -= gravity * dt;
+                nextPos.y += _verticalVelocity * dt;
+                if (nextPos.y <= 0f)
+                {
+                    nextPos.y = 0f;
+                    _verticalVelocity = 0f;
+                    _isGrounded = true;
+                }
+            }
+
             transform.position = nextPos;
 
             // 5. Visual chassis lean
@@ -235,6 +294,8 @@ namespace GridLegacy
                     grazeRadius,
                     out bool isGrazing
                 );
+
+                IsGrazing = isGrazing;
 
                 if (hit)
                 {
